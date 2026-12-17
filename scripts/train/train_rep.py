@@ -1,21 +1,4 @@
-"""
-train_rep.py — Efficiency E1: A2C2fRep training (A2C2f -> RepConv)
-==================================================================
-Trains YOLOv12n with A2C2f replaced by A2C2fRep in the backbone (E1
-conservative variant). Supports 1-seed quick-check or full 3-seed protocol.
-
-Auto-documents: mAP50, mAP50-95, per-class, params, GFLOPs, GPU FPS, and
-whether model.fuse() succeeds (critical for TensorRT deployment).
-
-
-Usage (from the repository root):
-  python scripts/train/train_rep.py --seeds 42 --epochs 1   # smoke test
-  python scripts/train/train_rep.py                         # 3 seeds (reported runs)
-
-Output: runs/E1_seed{42,123,456}/
-
-Python 3.8 compatible.
-"""
+"""Train YOLO12n with A2C2fRep in the backbone."""
 
 import argparse
 import json
@@ -26,19 +9,16 @@ from pathlib import Path
 import torch
 
 _THIS_DIR = Path(__file__).resolve().parent
-_EFF_ROOT = _THIS_DIR.parents[1]  # repository root
-if str(_EFF_ROOT) not in sys.path:
-    sys.path.insert(0, str(_EFF_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+_ROOT = _THIS_DIR.parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+import tandan_paths
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
-# ============================================================
-# CONFIG
-# ============================================================
 DATASET_YAML = tandan_paths.DATASET_YAML
 PRETRAINED = tandan_paths.pretrained("yolo12n.pt")
-DEFAULT_CONFIG = _EFF_ROOT / "model_configs" / "yolo12n-rep-e1.yaml"
+DEFAULT_CONFIG = _ROOT / "model_configs" / "yolo12n-rep-e1.yaml"
 RUNS_DIR = tandan_paths.RUNS_DIR
 
 CLASS_NAMES      = ["dead", "healthy", "mismanaged", "smallish", "yellowish"]
@@ -66,9 +46,6 @@ BASE_TRAIN_ARGS = {
 PROFILE_IMGSZ = 640
 
 
-# ============================================================
-# HELPERS
-# ============================================================
 def print_section(title):
     print("\n" + "=" * 72)
     print(f"  {title}")
@@ -152,11 +129,8 @@ def run_single(exp_name, config_path, seed, epochs):
     print(f"  Run    : {run_name}  |  seed={seed}  epochs={epochs}")
     print(f"{'#'*72}\n")
 
-    # Build from custom config
     model = YOLO(str(config_path))
 
-    # Transfer pretrained weights (partial match: cv1/cv2/non-attention layers
-    # inherit; RepConv blocks start random). Same approach as baseline/A1.
     if PRETRAINED.exists():
         model.load(str(PRETRAINED))
         print(f"  [pretrained] transferred from {PRETRAINED.name} (partial match expected)")
@@ -166,7 +140,6 @@ def run_single(exp_name, config_path, seed, epochs):
     args = {**BASE_TRAIN_ARGS, "epochs": epochs, "seed": seed}
     model.train(**args, project=str(RUNS_DIR), name=run_name)
 
-    # Validate best
     best_pt = run_dir / "weights" / "best.pt"
     model_best = YOLO(str(best_pt))
     val_results = model_best.val(data=str(DATASET_YAML), imgsz=640, batch=16,
@@ -175,7 +148,6 @@ def run_single(exp_name, config_path, seed, epochs):
     rows, m50, m5095, mr, ma = extract_metrics(val_results)
     profile = profile_model(model_best)
 
-    # Test fuse (critical for deployment) on a fresh copy
     fuse_ok = False
     try:
         fuse_model = YOLO(str(best_pt))
@@ -211,11 +183,8 @@ def run_single(exp_name, config_path, seed, epochs):
     return output
 
 
-# ============================================================
-# MAIN
-# ============================================================
 def main():
-    parser = argparse.ArgumentParser(description="Efficiency E1 training (A2C2fRep)")
+    parser = argparse.ArgumentParser(description="Train YOLO12n with A2C2fRep")
     parser.add_argument("--exp", type=str, default="E1")
     parser.add_argument("--config", type=str, default=str(DEFAULT_CONFIG))
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS)

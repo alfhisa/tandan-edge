@@ -1,6 +1,6 @@
 task: detect
 mode: train
-model: exp-journal-1/eff/model_configs/yolo12n-rep-e1.yaml
+model: model_configs/yolo12n-rep-e1.yaml
 data: oil-palm-yolo-site-2-only.yaml
 epochs: 150
 time: null
@@ -12,10 +12,10 @@ save_period: 10
 cache: false
 device: '0'
 workers: 8
-project: exp-journal-1/eff/runs
+project: runs
 name: E1_seed456
 exist_ok: false
-pretrained: exp-journal-1/yolo12n.pt
+pretrained: yolo12n.pt
 optimizer: auto
 verbose: true
 seed: 456
@@ -107,4 +107,4 @@ auto_augment: randaugment
 erasing: 0.4
 cfg: null
 tracker: botsort.yaml
-save_dir: exp-journal-1/eff/runs/E1_seed456
+save_dir: runs/E1_seed456

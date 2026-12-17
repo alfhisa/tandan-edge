@@ -1,18 +1,4 @@
-"""
-export_base_models_onnx.py — Export the 4 base detectors to ONNX at 640 px
-==========================================================================
-
-Exports YOLOv8n, YOLO11n, YOLO12n and YOLO26n (from train_base_models.py) for
-the Jetson speed comparison (jetson/benchmark_base_models.sh).
-Throughput does not depend on the weights; the seeds below are the ones used.
-YOLO26n exports, but TensorRT 8.2 cannot parse its ONNX graph (Mod operator).
-
-Usage (from the repository root):
-  python scripts/export/export_base_models_onnx.py
-  python scripts/export/export_base_models_onnx.py --models yolo12n
-
-Output: deploy/onnx/{model}_640.onnx + export_manifest_base_models.json
-"""
+"""Export the four base detectors to ONNX at 640 px."""
 
 import argparse
 import json
@@ -21,16 +7,13 @@ import sys
 import time
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[2]  # repository root
+BASE_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BASE_DIR))
-import tandan_paths  # noqa: E402
+import tandan_paths
 
 _RUNS = tandan_paths.RUNS_DIR
 _ONNX = BASE_DIR / "deploy" / "onnx"
 
-# ============================================================
-# CONFIG
-# ============================================================
 MODELS = [
     {
         "key"    : "yolov8n",
@@ -56,15 +39,12 @@ MODELS = [
 
 EXPORT_CONFIG = {
     "imgsz"   : 640,
-    "opset"   : 12,       # TensorRT 8.x on JetPack 4.6 compatible
-    "simplify": True,     # onnxsim simplification
-    "dynamic" : False,    # fixed batch=1 for Jetson
+    "opset"   : 12,
+    "simplify": True,
+    "dynamic" : False,
 }
 
 
-# ============================================================
-# HELPERS
-# ============================================================
 def print_section(title):
     print("\n" + "=" * 68)
     print(f"  {title}")
@@ -86,7 +66,6 @@ def check_environment():
         print("  Run: pip install onnx onnxsim")
         return False
 
-    # Check onnxsim
     try:
         import onnxsim
         print(f"  onnxsim     : {onnxsim.__version__}")
@@ -127,15 +106,12 @@ def export_single(model_cfg, opset, simplify):
             dynamic  = EXPORT_CONFIG["dynamic"],
         )
 
-        # Ultralytics saves onnx alongside .pt — move to target location
-        # Find the exported file
         candidate = pt.with_suffix(".onnx")
         if candidate.exists():
             candidate.rename(onnx_path)
         elif Path(str(exported)).exists():
             Path(str(exported)).rename(onnx_path)
         else:
-            # Search in common locations
             for loc in [Path.cwd() / f"{key}_best.onnx",
                         pt.parent / f"{pt.stem}.onnx"]:
                 if loc.exists():
@@ -165,12 +141,10 @@ def export_single(model_cfg, opset, simplify):
 
 
 def verify_onnx(onnx_path):
-    """Basic ONNX model verification."""
     try:
         import onnx
         model = onnx.load(str(onnx_path))
         onnx.checker.check_model(model)
-        # Print input/output shape
         inputs  = [(i.name, [d.dim_value for d in i.type.tensor_type.shape.dim])
                    for i in model.graph.input]
         outputs = [(o.name, [d.dim_value for d in o.type.tensor_type.shape.dim])
@@ -183,9 +157,6 @@ def verify_onnx(onnx_path):
         return False
 
 
-# ============================================================
-# MAIN
-# ============================================================
 def main():
     parser = argparse.ArgumentParser(description="Export YOLO best.pt to ONNX")
     parser.add_argument("--models", nargs="+", default=[m["key"] for m in MODELS],
@@ -197,7 +168,6 @@ def main():
     if not check_environment():
         return
 
-    # Ensure output dir exists
     _ONNX.mkdir(parents=True, exist_ok=True)
 
     models_to_run = [m for m in MODELS if m["key"] in args.models]
@@ -219,7 +189,6 @@ def main():
             print(f"  Verifying ONNX graph...")
             verify_onnx(m["onnx"])
 
-    # Summary
     print_section("EXPORT SUMMARY")
     for r in results:
         status = r["status"]
@@ -227,7 +196,6 @@ def main():
         t      = r.get("export_time_s", "N/A")
         print(f"  {r['model']:<12} {status:<10} size={size} MB  time={t}s")
 
-    # Save manifest (useful for Jetson scripts to know filenames)
     manifest_path = _ONNX / "export_manifest_base_models.json"
     with open(manifest_path, "w") as f:
         json.dump(results, f, indent=2)

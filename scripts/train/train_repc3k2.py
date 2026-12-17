@@ -1,18 +1,4 @@
-"""
-train_repc3k2.py — T2: YOLO11n with C3k2 -> RepC3k2 in the backbone (640 px)
-============================================================================
-
-Hypothesis tested: a re-parameterisable block (multi-branch in training,
-single conv after fuse) raises mAP at identical inference cost.
-Default is one seed (screening filter), as in the reported results.
-
-Usage (from the repository root):
-  python scripts/train/train_repc3k2.py --seeds 42 --epochs 1   # smoke test
-  python scripts/train/train_repc3k2.py                         # seed 42 (reported run)
-
-Output: runs/T2_repc3k2_seed42/
-Python 3.8 compatible.
-"""
+"""Train YOLO11n with RepC3k2 in the backbone."""
 
 import argparse
 import json
@@ -24,10 +10,10 @@ import numpy as np
 import torch
 
 _THIS_DIR = Path(__file__).resolve().parent
-_ROOT = _THIS_DIR.parents[1]  # repository root
+_ROOT = _THIS_DIR.parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+import tandan_paths
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
@@ -39,7 +25,7 @@ DEFAULT_CONFIG = _ROOT / "model_configs" / "yolo11n-repc3k2.yaml"
 
 CLASS_NAMES      = ["dead", "healthy", "mismanaged", "smallish", "yellowish"]
 MINORITY_CLASSES = ["dead", "mismanaged", "yellowish"]
-SEEDS_DEFAULT    = [42]  # 1-seed quick filter by default
+SEEDS_DEFAULT    = [42]
 
 BASE_TRAIN_ARGS = {
     "data": str(DATASET_YAML), "epochs": 150, "imgsz": 640, "batch": 16,

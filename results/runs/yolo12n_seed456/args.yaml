@@ -12,7 +12,7 @@ save_period: 10
 cache: false
 device: '0'
 workers: 8
-project: exp-journal-1/multiseed_baseline
+project: runs
 name: yolo12n_seed456
 exist_ok: false
 pretrained: true
@@ -107,4 +107,4 @@ auto_augment: randaugment
 erasing: 0.4
 cfg: null
 tracker: botsort.yaml
-save_dir: exp-journal-1/multiseed_baseline/yolo12n_seed456
+save_dir: runs/yolo12n_seed456

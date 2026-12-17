@@ -1,30 +1,8 @@
 #!/bin/bash
-# ==============================================================================
-# benchmark_trt.sh — build TensorRT engines and measure speed on the Jetson Nano
-# ==============================================================================
-# 3 input resolutions (640/704/768) x 3 precisions (FP32/FP16/INT8) = 9 configs.
-#
-# trtexec is a stand-alone C++ binary shipped with JetPack: no PyTorch,
-# Ultralytics or TensorRT Python bindings are needed (the TensorRT 8.2 Python
-# bindings do not exist for Python 3.8 on JetPack 4.6). One trtexec call builds
-# the engine and then benchmarks it.
-#
-# INT8: without a calibration cache trtexec still builds an INT8 engine (random
-# dynamic ranges). That is valid for measuring SPEED only, which is all it is
-# used for here: the Maxwell GPU of the Nano has no INT8 acceleration, and the
-# result (INT8 = FP32 speed) confirms it.
-#
-# Input : deploy/onnx/best_{640,704,768}.onnx  (scripts/export/export_onnx.py)
-# Output: results/jetson/trt_resolution/benchmark_summary.csv + logs/
-#         deploy/engines/r{res}_{prec}.engine
-#
-# Usage (on the Jetson, from the repository root, MAXN power mode):
-#   sudo nvpmodel -m 0
-#   nohup bash jetson/benchmark_trt.sh > trt_run.log 2>&1 &
-# Takes 30-60+ min (each FP16 engine build ~15 min).
-# ==============================================================================
+# Build TensorRT engines (640/704/768 px; FP32, FP16, INT8) and measure their speed.
+# Usage (Jetson, MAXN): nohup bash jetson/benchmark_trt.sh > trt_run.log 2>&1 &
 
-set -uo pipefail  # no -e: one failing configuration must not stop the others
+set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 TRTEXEC="/usr/src/tensorrt/bin/trtexec"
@@ -38,7 +16,7 @@ RESOLUTIONS=(640 704 768)
 PRECISIONS=("fp32" "fp16" "int8")
 WORKSPACE_MB=2048
 AVG_RUNS=100
-PERCENTILE=95   # trtexec always prints the median; --percentile adds p95
+PERCENTILE=95
 
 mkdir -p "$ENGINE_DIR" "$LOG_DIR"
 
@@ -104,7 +82,6 @@ for RES in "${RESOLUTIONS[@]}"; do
 
         ENGINE_SIZE_MB=$(du -m "$ENGINE_FILE" | cut -f1)
 
-        # --- parse trtexec output ---
         THROUGHPUT=$(grep -oP 'Throughput:\s*\K[0-9.]+' "$LOG_FILE" | tail -1)
 
         LAT_LINE=$(grep -oP 'GPU Compute Time:\s*\Kmin.*' "$LOG_FILE" | tail -1)

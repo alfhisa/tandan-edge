@@ -1,31 +1,5 @@
 #!/usr/bin/env python3
-"""
-reeval_all.py — Re-evaluate every trained run with ONE protocol.
-
-This is the single source of all reported accuracy numbers
-(results/reeval/reeval_runs.csv and reeval_summary.csv); the values that
-Ultralytics logs during training (results.csv) are not used.
-
-Protocol (identical for all runs):
-  - Ultralytics 8.4.48, MOPAD Site 2 val split (500 images)
-  - imgsz = the run's training imgsz (read from its args.yaml)
-  - best.pt, batch 16, conf 0.001, NMS IoU 0.7, FP32 (half=False)
-  - confusion matrix at the Ultralytics defaults (conf 0.25, IoU 0.45),
-    stored as matrix[pred, gt]; the last index is background
-
-Usage (from the repository root):
-  python scripts/eval/reeval_all.py              # every run in runs/ (~30-40 min for 36 runs)
-  python scripts/eval/reeval_all.py --only R5_   # only runs whose name contains "R5_" (merged into the CSV)
-
-Output (results/reeval/):
-  reeval_runs.csv      one row per run (metrics, per-class AP, background FP)
-  reeval_summary.csv   mean ± SD per experiment (runs grouped by name without _seedN)
-  cm/<run>.npy         raw confusion matrix
-  log/<run>.log        stdout/stderr of a failed run
-Re-running overwrites the shipped CSVs, so `git diff results/` shows any
-difference from the published numbers. Each run is evaluated in its own
-subprocess so that the custom-module registrations cannot interfere.
-"""
+"""Re-evaluate every trained run with the same protocol."""
 
 import argparse
 import csv
@@ -38,13 +12,13 @@ import sys
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, REPO)
-import tandan_paths  # noqa: E402
+import tandan_paths
+from nms_fix import patch_nms
 
 DATA_YAML = str(tandan_paths.DATASET_YAML)
 OUT = os.path.join(str(tandan_paths.RESULTS_DIR), "reeval")
 CLASSES = ["dead", "healthy", "mismanaged", "smallish", "yellowish"]
 
-# Every run folder with weights/best.pt directly under runs/
 RUN_GLOBS = [os.path.join(str(tandan_paths.RUNS_DIR), "*")]
 
 
@@ -56,11 +30,6 @@ def find_runs(only=None):
                 if only is None or only in os.path.basename(r):
                     runs.append(r)
     return runs
-
-
-def code_root(run):
-    """Repository root: holds custom_modules/ (needed to unpickle modified models)."""
-    return REPO
 
 
 def read_imgsz(run):
@@ -78,12 +47,8 @@ def group_name(run):
     return name
 
 
-# ----------------------------------------------------------------------
-# --one mode: evaluate a single run (called in a subprocess)
-# ----------------------------------------------------------------------
 def eval_one(run):
-    root = os.path.abspath(code_root(run))
-    for p in (root, os.path.join(root, "scripts", "train")):
+    for p in (REPO, os.path.join(REPO, "scripts", "train")):
         if p not in sys.path:
             sys.path.insert(0, p)
 
@@ -91,7 +56,8 @@ def eval_one(run):
     import ultralytics
     from ultralytics import YOLO
 
-    # Make the custom-module helpers importable (A1, E1, T2, R1-R3, ...)
+    patch_nms()
+
     for mod in ("register_tandan", "register_spd", "register_rep", "register_repc3k2"):
         try:
             __import__(mod)
@@ -120,20 +86,18 @@ def eval_one(run):
         "recall": round(float(m.box.mr), 4),
         "infer_ms": round(float(m.speed.get("inference", 0.0)), 2),
     }
-    # mAP50-95 per class
     maps = list(m.box.maps)
     for i, c in enumerate(CLASSES):
         res[f"ap5095_{c}"] = round(float(maps[i]), 4) if i < len(maps) else ""
 
-    # Confusion matrix -> background FP (predictions without GT) and FN (missed GT)
     cm = getattr(getattr(m, "confusion_matrix", None), "matrix", None)
     if cm is not None:
         cm = np.asarray(cm)
         nc = len(CLASSES)
         os.makedirs(os.path.join(OUT, "cm"), exist_ok=True)
         np.save(os.path.join(OUT, "cm", res["run"] + ".npy"), cm)
-        bg_fp = cm[:nc, nc]          # predicted class i, GT = background
-        fn = cm[nc, :nc]             # GT class j, not detected
+        bg_fp = cm[:nc, nc]
+        fn = cm[nc, :nc]
         res["bg_fp_total"] = int(bg_fp.sum())
         for i, c in enumerate(CLASSES):
             res[f"bg_fp_{c}"] = int(bg_fp[i])
@@ -143,9 +107,6 @@ def eval_one(run):
     print("RESULT_JSON " + json.dumps(res))
 
 
-# ----------------------------------------------------------------------
-# Main mode: run every evaluation in a subprocess, then summarise
-# ----------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--one", type=str, default=None)
@@ -167,6 +128,7 @@ def main():
         line = [l for l in p.stdout.splitlines() if l.startswith("RESULT_JSON ")]
         if line:
             r = json.loads(line[-1][len("RESULT_JSON "):])
+            r["nms_warnings"] = (p.stdout + p.stderr).count("NMS time limit")
             rows.append(r)
             print(f"[{k:2d}/{len(runs)}] {name:24s} mAP50-95={r['mAP50_95']:.4f} "
                   f"bgFP={r.get('bg_fp_total', '-')}")
@@ -178,7 +140,6 @@ def main():
     if not rows:
         return
 
-    # --only: merge with the existing results (same run replaced), do not overwrite
     old_csv = os.path.join(OUT, "reeval_runs.csv")
     if a.only and os.path.isfile(old_csv):
         new_names = {r["run"] for r in rows}
@@ -201,7 +162,6 @@ def main():
         w.writeheader()
         w.writerows(rows)
 
-    # Summary per experiment (mean ± SD over seeds)
     groups = {}
     for r in rows:
         groups.setdefault(r["group"], []).append(r)

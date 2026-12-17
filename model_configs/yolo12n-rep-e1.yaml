@@ -1,17 +1,4 @@
-# E1 — YOLOv12n with A2C2fRep in the backbone
-# ===========================================
-# Base: official yolo12.yaml
-# Change: A2C2f (area-attention) at backbone layers 6 and 8 replaced with
-#         A2C2fRep (RepConv-based, attention removed). Neck A2C2f kept for now.
-#
-# Rationale: backbone A2C2f blocks operate on the deepest feature maps and are
-# the primary attention memory-access bottleneck on Maxwell (Jetson Nano).
-# Replacing them with re-parameterizable conv removes the FlashAttention
-# dependency (unavailable on Maxwell) while preserving representational
-# capacity. Conservative: neck attention retained to protect accuracy;
-# escalate to neck replacement (E2) only if FPS < 15.
-#
-# A2C2fRep must be registered before loading (see scripts/train/register_rep.py).
+# YOLO12n with A2C2fRep at backbone layers 6 and 8 (register with scripts/train/register_rep.py)
 
 nc: 5 # dead, healthy, mismanaged, smallish, yellowish
 scales:
@@ -21,7 +8,7 @@ scales:
   l: [1.00, 1.00, 512]
   x: [1.00, 1.50, 512]
 
-# YOLOv12n backbone (E1: A2C2f -> A2C2fRep at layers 6, 8)
+# YOLOv12n backbone
 backbone:
   - [-1, 1, Conv, [64, 3, 2]] # 0-P1/2
   - [-1, 1, Conv, [128, 3, 2]] # 1-P2/4
@@ -29,11 +16,11 @@ backbone:
   - [-1, 1, Conv, [256, 3, 2]] # 3-P3/8
   - [-1, 2, C3k2, [512, False, 0.25]]
   - [-1, 1, Conv, [512, 3, 2]] # 5-P4/16
-  - [-1, 4, A2C2fRep, [512, True, 4]] # 6   <-- MODIFIED (was A2C2f)
+  - [-1, 4, A2C2fRep, [512, True, 4]] # 6
   - [-1, 1, Conv, [1024, 3, 2]] # 7-P5/32
-  - [-1, 4, A2C2fRep, [1024, True, 1]] # 8  <-- MODIFIED (was A2C2f)
+  - [-1, 4, A2C2fRep, [1024, True, 1]] # 8
 
-# YOLOv12n head (neck A2C2f kept for conservative variant)
+# YOLOv12n head
 head:
   - [-1, 1, nn.Upsample, [None, 2, "nearest"]]
   - [[-1, 6], 1, Concat, [1]] # cat backbone P4

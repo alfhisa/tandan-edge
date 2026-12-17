@@ -1,6 +1,6 @@
 task: detect
 mode: train
-model: tandan-yolo/model_configs/yolo11n-base.yaml
+model: model_configs/yolo11n-base.yaml
 data: oil-palm-yolo-site-2-only.yaml
 epochs: 150
 time: null
@@ -12,10 +12,10 @@ save_period: 10
 cache: false
 device: '0'
 workers: 8
-project: tandan-yolo/runs
+project: runs
 name: R4_res768_seed42
 exist_ok: false
-pretrained: exp-journal-1/yolo11n.pt
+pretrained: yolo11n.pt
 optimizer: auto
 verbose: true
 seed: 42
@@ -107,4 +107,4 @@ auto_augment: randaugment
 erasing: 0.4
 cfg: null
 tracker: botsort.yaml
-save_dir: tandan-yolo/runs/R4_res768_seed42
+save_dir: runs/R4_res768_seed42

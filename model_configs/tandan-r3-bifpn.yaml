@@ -1,8 +1,4 @@
-# R3 — YOLO11n with BiFPN weighted fusion in the neck
-# ==================================================
-# Only change from yolo11n: the four neck Concat layers become BiFPNConcat
-# (one learnable weight per branch, initialised to 1.0; 8 extra parameters).
-# Register it first with scripts/train/register_tandan.py.
+# YOLO11n with BiFPN weighted fusion in the neck (register with scripts/train/register_tandan.py)
 
 nc: 5 # dead, healthy, mismanaged, smallish, yellowish
 scales:
@@ -27,19 +23,19 @@ backbone:
 
 head:
   - [-1, 1, nn.Upsample, [None, 2, "nearest"]]
-  - [[-1, 6], 1, BiFPNConcat, [1]] # 12  <-- MODIFIED (was Concat)
+  - [[-1, 6], 1, BiFPNConcat, [1]] # 12
   - [-1, 2, C3k2, [512, False]] # 13
 
   - [-1, 1, nn.Upsample, [None, 2, "nearest"]]
-  - [[-1, 4], 1, BiFPNConcat, [1]] # 15  <-- MODIFIED
+  - [[-1, 4], 1, BiFPNConcat, [1]] # 15
   - [-1, 2, C3k2, [256, False]] # 16 (P3/8)
 
   - [-1, 1, Conv, [256, 3, 2]]
-  - [[-1, 13], 1, BiFPNConcat, [1]] # 18 <-- MODIFIED
+  - [[-1, 13], 1, BiFPNConcat, [1]] # 18
   - [-1, 2, C3k2, [512, False]] # 19 (P4/16)
 
   - [-1, 1, Conv, [512, 3, 2]]
-  - [[-1, 10], 1, BiFPNConcat, [1]] # 21 <-- MODIFIED
+  - [[-1, 10], 1, BiFPNConcat, [1]] # 21
   - [-1, 2, C3k2, [1024, True]] # 22 (P5/32)
 
   - [[16, 19, 22], 1, Detect, [nc]]

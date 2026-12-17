@@ -1,22 +1,4 @@
-"""
-train_vfl.py — Phase 1: Varifocal Loss ablation (B0 baseline vs B1 VFL)
-========================================================================
-Trains YOLOv12n with Varifocal Loss (B1) for the BAE-YOLOv12n Phase 1
-ablation, 3-seed protocol, Site 2 only. Auto-documents results including
-the KEY metric: background false-positive rate (from confusion matrix).
-
-B0 (baseline, BCE) = the yolo12n_seed* runs of train_base_models.py.
-This script runs B1 (VFL) so B0 vs B1 can be compared apple-to-apple.
-
-Usage (from the repository root):
-  python scripts/train/train_vfl.py --seeds 42 --epochs 1   # smoke test
-  python scripts/train/train_vfl.py                         # 3 seeds
-  python scripts/train/train_vfl.py --alpha 0.75 --gamma 2.0
-
-Output: runs/B1_vfl_seed{42,123,456}/
-
-Python 3.8 compatible.
-"""
+"""Train YOLO12n with varifocal loss."""
 
 import argparse
 import json
@@ -28,16 +10,13 @@ import numpy as np
 import torch
 
 _THIS_DIR = Path(__file__).resolve().parent
-_BAE_ROOT = _THIS_DIR.parents[1]  # repository root
-if str(_BAE_ROOT) not in sys.path:
-    sys.path.insert(0, str(_BAE_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+_ROOT = _THIS_DIR.parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+import tandan_paths
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
-# ============================================================
-# CONFIG
-# ============================================================
 DATASET_YAML = tandan_paths.DATASET_YAML
 PRETRAINED = tandan_paths.pretrained("yolo12n.pt")
 RUNS_DIR = tandan_paths.RUNS_DIR
@@ -59,7 +38,7 @@ BASE_TRAIN_ARGS = {
     "save"       : True,
     "save_period": 10,
     "val"        : True,
-    "plots"      : True,   # generates confusion_matrix.png for background-FP metric
+    "plots"      : True,
     "cache"      : False,
     "amp"        : True,
 }
@@ -67,9 +46,6 @@ BASE_TRAIN_ARGS = {
 PROFILE_IMGSZ = 640
 
 
-# ============================================================
-# HELPERS
-# ============================================================
 def print_section(title):
     print("\n" + "=" * 72)
     print(f"  {title}")
@@ -77,26 +53,14 @@ def print_section(title):
 
 
 def extract_background_fp(val_results, class_names):
-    """
-    Extract background false-positive metrics from the confusion matrix.
-
-    Ultralytics confusion matrix convention: columns = True, rows = Predicted.
-    The last row/col is 'background'. The 'background' COLUMN (true=background)
-    holds predictions where the model detected an object in a true-background
-    region -> these are the background false positives we care about (the 69%
-    healthy problem).
-
-    Returns dict with per-class background-FP fractions and the dominant one.
-    """
     try:
-        cm = val_results.confusion_matrix.matrix  # shape (nc+1, nc+1)
+        cm = val_results.confusion_matrix.matrix
     except Exception as e:
         print(f"  [bg-fp] confusion matrix unavailable: {e}")
         return None
 
     nc = len(class_names)
-    # background column index = nc (last)
-    bg_col = cm[:, nc]  # predictions for true-background regions, length nc+1
+    bg_col = cm[:, nc]
     total_bg = bg_col.sum()
 
     result = {"background_col_total": float(total_bg)}
@@ -104,15 +68,12 @@ def extract_background_fp(val_results, class_names):
         for i, name in enumerate(class_names):
             result[f"bg_as_{name}"] = float(bg_col[i])
             result[f"bg_as_{name}_frac"] = float(bg_col[i] / total_bg)
-        # background correctly ignored = cm[nc, nc]
         result["bg_as_background"] = float(bg_col[nc])
         result["bg_as_background_frac"] = float(bg_col[nc] / total_bg)
-        # dominant false positive class
         fp_only = bg_col[:nc]
         dom_idx = int(np.argmax(fp_only))
         result["dominant_fp_class"] = class_names[dom_idx]
         result["dominant_fp_frac"] = float(fp_only[dom_idx] / total_bg)
-        # overall background false-positive fraction (any foreground pred on bg)
         result["total_bg_fp_frac"] = float(fp_only.sum() / total_bg)
     return result
 
@@ -191,24 +152,19 @@ def run_single(seed, epochs, alpha, gamma):
     print(f"  Run  : {run_name}  |  seed={seed}  epochs={epochs}")
     print(f"{'#'*72}\n")
 
-    # Patch VFL BEFORE building/training
     patch_vfl(alpha=alpha, gamma=gamma, verbose=True)
 
-    # Build from pretrained (same as baseline for fair comparison)
     model = YOLO(str(PRETRAINED))
 
-    # Confirm no leftover class_weights (keep VFL isolated)
     if hasattr(model.model, "class_weights"):
-        print("  [warn] model has class_weights attr -- removing for clean VFL ablation")
+        print("  [warn] model has class_weights attr -- removing it")
         delattr(model.model, "class_weights")
 
     args = {**BASE_TRAIN_ARGS, "epochs": epochs, "seed": seed}
     model.train(**args, project=str(RUNS_DIR), name=run_name)
 
-    # Verify VFL was actually used
     verify_vfl(model, verbose=True)
 
-    # Validate best
     best_pt = run_dir / "weights" / "best.pt"
     model_best = YOLO(str(best_pt))
     val_results = model_best.val(data=str(DATASET_YAML), imgsz=640, batch=16,
@@ -230,7 +186,7 @@ def run_single(seed, epochs, alpha, gamma):
         "macro_mAP50_95" : round(m5095, 4),
         "minority_recall": round(mr, 4),
         "minority_AP50"  : round(ma, 4),
-        "background_fp"  : bg_fp,     # <-- KEY metric for H1
+        "background_fp"  : bg_fp,
         "profile"        : profile,
         "per_class"      : rows,
     }
@@ -248,18 +204,15 @@ def run_single(seed, epochs, alpha, gamma):
     return output
 
 
-# ============================================================
-# MAIN
-# ============================================================
 def main():
-    parser = argparse.ArgumentParser(description="Phase 1 VFL training (B1)")
+    parser = argparse.ArgumentParser(description="Train YOLO12n with varifocal loss")
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     parser.add_argument("--epochs", type=int, default=BASE_TRAIN_ARGS["epochs"])
     parser.add_argument("--alpha", type=float, default=0.75)
     parser.add_argument("--gamma", type=float, default=2.0)
     args = parser.parse_args()
 
-    print_section("PHASE 1 — VARIFOCAL LOSS ABLATION (B1)")
+    print_section("VARIFOCAL LOSS (B1)")
     print(f"  Seeds  : {args.seeds}")
     print(f"  Epochs : {args.epochs}")
     print(f"  VFL    : alpha={args.alpha}, gamma={args.gamma}")
@@ -288,7 +241,7 @@ def main():
             continue
 
     if all_runs:
-        print_section("PHASE 1 SUMMARY — B1 (VFL)")
+        print_section("SUMMARY — B1 (VFL)")
         print(f"  {'Seed':<8} {'mAP50-95':>10} {'bg->healthy':>12} {'total bg-FP':>12}")
         print(f"  {'-'*46}")
         for r in all_runs:

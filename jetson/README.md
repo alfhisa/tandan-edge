@@ -1,45 +1,37 @@
-# Jetson Nano scripts
-
-Hardware and software used for every number in `results/jetson/`:
+# Jetson Nano
 
 | | |
 |---|---|
-| Board | Jetson Nano 4 GB developer kit, `nvpmodel -m 0` (MAXN, 10 W), `jetson_clocks` not enabled |
+| Board | Jetson Nano 4 GB developer kit, `nvpmodel -m 0` (MAXN, 10 W) |
 | OS | L4T R32.7.6 (JetPack 4.6.6) |
 | CUDA / cuDNN / TensorRT | 10.2.460 / 8.2.1 / 8.2.1 (`/usr/src/tensorrt/bin/trtexec`) |
-| Python env (PyTorch benchmark only) | Python 3.8, PyTorch 1.11.0 (community aarch64 wheel), Ultralytics 8.3.152 |
+| Python (PyTorch benchmark only) | 3.8, PyTorch 1.11.0, Ultralytics 8.3.152 |
 
-The TensorRT measurements use `trtexec` only. The TensorRT 8.2 Python bindings
-ship for the system Python 3.6, not for Python 3.8, so no Python is involved in
-the engine benchmarks.
-
-## Steps
+The TensorRT benchmarks only use `trtexec`. Engines are built on the device and not stored.
 
 ```bash
-# on the training machine
-python scripts/export/export_onnx.py                  # deploy/onnx/best_{640,704,768}.onnx
-python scripts/export/export_base_models_onnx.py      # deploy/onnx/{model}_640.onnx (optional)
+# training machine
+python scripts/export/export_onnx.py
+python scripts/export/export_base_models_onnx.py
+python scripts/export/export_compare_onnx.py
 scp -r deploy/onnx <user>@<jetson>:~/tandan-edge/deploy/
 
-# on the Jetson (clone the repository there too), from the repository root
+# Jetson, from the repository root
 sudo nvpmodel -m 0
-nohup bash jetson/benchmark_trt.sh > trt_run.log 2>&1 &          # 9 engines, 30-60+ min
-nohup bash jetson/thermal_test.sh > thermal_run.log 2>&1 &       # 30 min at 704 px FP16
-nohup bash jetson/benchmark_base_models.sh > base_run.log 2>&1 & # 4 base models @640 FP16
-python3 -u jetson/bench_pytorch.py                                # PyTorch baseline
+nohup bash jetson/benchmark_trt.sh > trt_run.log 2>&1 &
+nohup bash jetson/thermal_test.sh > thermal_run.log 2>&1 &
+nohup bash jetson/benchmark_base_models.sh > base_run.log 2>&1 &
+nohup bash jetson/benchmark_compare.sh > compare_run.log 2>&1 &
+python3 -u jetson/bench_pytorch.py
 ```
-
-Engines are hardware- and TensorRT-version-specific, so they are rebuilt on the
-device and never shipped. Results land in `results/jetson/`; compare with
-`git diff results/jetson/`.
 
 | Script | Output |
 |---|---|
-| `benchmark_trt.sh` | `results/jetson/trt_resolution/benchmark_summary.csv`, `logs/r{res}_{prec}.log` |
-| `thermal_test.sh` | `results/jetson/thermal_30min/` (`STRESS_DURATION=300 OUT_NAME=thermal_5min` for the 5-min run) |
-| `benchmark_base_models.sh` | `results/jetson/base_models_640/{model}_trt.log` |
+| `benchmark_trt.sh` | `results/jetson/trt_resolution/` (YOLO11n, 640/704/768 px, FP32/FP16/INT8) |
+| `thermal_test.sh` | `results/jetson/thermal_30min/` (`STRESS_DURATION=300 OUT_NAME=thermal_5min` for 5 min) |
+| `benchmark_base_models.sh` | `results/jetson/base_models_640/` |
+| `benchmark_compare.sh` | `results/jetson/compare/` |
 | `bench_pytorch.py` | `results/jetson/pytorch_benchmark.csv` |
 
-`results/jetson/base_models_640_june/` holds the first (June 2026) measurement of
-the same four models with an earlier script; it agrees with the October
-re-measurement within 1.5 %.
+Run one benchmark at a time. `results/jetson/base_models_640_june/` is an earlier measurement of the
+base detectors with an older script; it agrees with `base_models_640/` within 1.5 %.

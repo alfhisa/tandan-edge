@@ -1,19 +1,4 @@
-"""
-patch_cb_focal.py — use the class-balanced focal loss in v8DetectionLoss (T1).
-
-Wraps v8DetectionLoss.__init__ so that self.bce is replaced by
-ClassBalancedFocalLoss (same signature and output shape) without modifying
-the installed Ultralytics package. Box (CIoU) and DFL losses are unchanged.
-
-Usage:
-    from patch_cb_focal import patch_cb_focal
-    patch_cb_focal(class_counts=[231,89958,431,26644,1473], beta=0.999, gamma=2.0)
-    from ultralytics import YOLO
-    model = YOLO("yolo11n.pt")
-    model.train(...)
-
-Python 3.8 compatible.
-"""
+"""Use the class-balanced focal loss in v8DetectionLoss."""
 
 import sys
 from pathlib import Path
@@ -21,20 +6,16 @@ from pathlib import Path
 import torch
 
 _THIS_DIR = Path(__file__).resolve().parent
-_ROOT = _THIS_DIR.parents[1]  # repository root
+_ROOT = _THIS_DIR.parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+import tandan_paths
 
 _PATCHED = False
 
 
 def patch_cb_focal(class_counts, beta: float = 0.999, gamma: float = 2.0,
                    verbose: bool = True):
-    """
-    Patch v8DetectionLoss.__init__ so self.bce becomes ClassBalancedFocalLoss.
-    Idempotent.
-    """
     global _PATCHED
     if _PATCHED:
         if verbose:

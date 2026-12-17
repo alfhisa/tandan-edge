@@ -1,6 +1,6 @@
 task: detect
 mode: train
-model: exp-journal-1/yolo11n.pt
+model: yolo11n.pt
 data: oil-palm-yolo-site-2-only.yaml
 epochs: 150
 time: null
@@ -12,7 +12,7 @@ save_period: 10
 cache: false
 device: '0'
 workers: 8
-project: exp-journal-1/final_using_yolo11/runs
+project: runs
 name: T1_lossmod_seed123
 exist_ok: false
 pretrained: true
@@ -107,4 +107,4 @@ auto_augment: randaugment
 erasing: 0.4
 cfg: null
 tracker: botsort.yaml
-save_dir: exp-journal-1/final_using_yolo11/runs/T1_lossmod_seed123
+save_dir: runs/T1_lossmod_seed123

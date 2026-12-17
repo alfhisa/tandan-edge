@@ -1,22 +1,4 @@
-"""
-train_base_models.py — Base-model screening: 4 detectors x 3 seeds at 640 px
-============================================================================
-
-Models : YOLOv8n, YOLO11n, YOLO12n, YOLO26n (COCO-pretrained, Ultralytics)
-Seeds  : 42, 123, 456
-Dataset: MOPAD Site 2
-
-Output: runs/{model}_seed{seed}/ (standard Ultralytics output + {name}_metrics.json)
-        runs/multiseed_raw_results.csv
-The yolo11n_seed* runs are also the "train 640" rows of the resolution study.
-
-Usage (from the repository root):
-  python scripts/train/train_base_models.py                     # all 12 runs
-  python scripts/train/train_base_models.py --models yolo11n    # YOLO11n x 3 seeds
-  python scripts/train/train_base_models.py --models yolo12n --seeds 42 123
-
-Time: ~8-10 h on one Quadro RTX 6000 (12 runs x ~40 min).
-"""
+"""Train the four base detectors at 640 px with three seeds."""
 
 import argparse
 import json
@@ -30,11 +12,8 @@ import torch
 _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+import tandan_paths
 
-# ============================================================
-# CONFIG
-# ============================================================
 DATASET_YAML = tandan_paths.DATASET_YAML
 EXP_ROOT = tandan_paths.RUNS_DIR
 EXP_ROOT.mkdir(parents=True, exist_ok=True)
@@ -51,7 +30,6 @@ MODELS = [
 
 SEEDS = [42, 123, 456]
 
-# Training args (kept identical to single-seed run for fair comparison)
 BASE_TRAIN_ARGS = {
     "data"       : str(DATASET_YAML),
     "epochs"     : 150,
@@ -68,18 +46,13 @@ BASE_TRAIN_ARGS = {
     "plots"      : True,
     "cache"      : False,
     "amp"        : True,
-    # seed is injected per-run
 }
 
-# Profiling config
 PROFILE_WARMUP_RUNS  = 10
 PROFILE_TIMING_RUNS  = 100
 PROFILE_IMGSZ        = 640
 
 
-# ============================================================
-# HELPERS
-# ============================================================
 def print_section(title):
     print("\n" + "=" * 72)
     print(f"  {title}")
@@ -109,11 +82,9 @@ def check_environment():
 
 
 def profile_model(model_best, run_name):
-    """Profile model: params, GFLOPs, file size, GPU latency."""
     print_section(f"MODEL PROFILING - {run_name}")
     profile = {}
 
-    # 1. File size
     best_pt = model_best.ckpt_path if hasattr(model_best, "ckpt_path") else None
     if best_pt and Path(best_pt).exists():
         size_mb = Path(best_pt).stat().st_size / 1e6
@@ -122,7 +93,6 @@ def profile_model(model_best, run_name):
     else:
         profile["model_size_mb"] = None
 
-    # 2. Parameters
     try:
         n_params = sum(p.numel() for p in model_best.model.parameters())
         profile["params_M"] = round(n_params / 1e6, 3)
@@ -131,7 +101,6 @@ def profile_model(model_best, run_name):
         profile["params_M"] = None
         print(f"  Parameters      : N/A ({e})")
 
-    # 3. GFLOPs
     try:
         from thop import profile as thop_profile
         dummy_input = torch.zeros(1, 3, PROFILE_IMGSZ, PROFILE_IMGSZ).to(
@@ -145,7 +114,6 @@ def profile_model(model_best, run_name):
         profile["GFLOPs"] = None
         print(f"  GFLOPs          : N/A ({e})")
 
-    # 4. GPU latency
     try:
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         model_best.model.eval()
@@ -177,7 +145,6 @@ def profile_model(model_best, run_name):
 
 
 def extract_per_class_metrics(results, class_names, minority_classes):
-    """Extract per-class metrics from validation results."""
     per_class_ap50   = results.box.ap50
     per_class_ap5095 = results.box.maps
     per_class_p      = results.box.p
@@ -213,7 +180,6 @@ def extract_per_class_metrics(results, class_names, minority_classes):
 
 
 def run_single(model_cfg, seed):
-    """Run a single (model x seed) experiment."""
     from ultralytics import YOLO
 
     run_name = f"{model_cfg['key']}_seed{seed}"
@@ -226,7 +192,6 @@ def run_single(model_cfg, seed):
     print(f"  Output    : {run_dir}")
     print(f"{'#'*72}\n")
 
-    # Train
     model = YOLO(str(tandan_paths.pretrained(model_cfg["weights"])))
     train_args = {**BASE_TRAIN_ARGS, "seed": seed}
     model.train(
@@ -235,7 +200,6 @@ def run_single(model_cfg, seed):
         name    = run_name,
     )
 
-    # Validate best weights
     best_pt = run_dir / "weights" / "best.pt"
     print(f"\n  Validating: {best_pt}")
     model_best  = YOLO(str(best_pt))
@@ -249,15 +213,12 @@ def run_single(model_cfg, seed):
         save_json = True,
     )
 
-    # Extract metrics
     df, m50, m5095, mr, ma = extract_per_class_metrics(
         val_results, CLASS_NAMES, MINORITY_CLASSES
     )
 
-    # Profile
     profile = profile_model(model_best, run_name)
 
-    # Save metrics JSON
     output = {
         "run_name"       : run_name,
         "model"          : model_cfg["key"],
@@ -286,9 +247,6 @@ def run_single(model_cfg, seed):
     }
 
 
-# ============================================================
-# MAIN
-# ============================================================
 def main():
     parser = argparse.ArgumentParser(description="Multi-seed baseline training (Site 2 only)")
     parser.add_argument(
@@ -340,7 +298,6 @@ def main():
                 failed.append(f"{model_cfg['key']}_seed{seed}")
                 continue
 
-    # Final summary (raw, not aggregated - aggregation in separate script)
     print_section(f"ALL RUNS COMPLETE - {len(all_runs)}/{total_runs} succeeded")
     if failed:
         print(f"  Failed: {failed}")
@@ -351,7 +308,6 @@ def main():
         run_label = f"{r['model']}_seed{r['seed']}"
         print(f"  {run_label:<30} {r['m50']:>8.4f} {r['m5095']:>10.4f} {r['mr']:>9.4f}")
 
-    # Save raw results (per-run) as CSV
     raw_rows = []
     for r in all_runs:
         p = r["profile"]
@@ -372,8 +328,6 @@ def main():
     raw_csv = EXP_ROOT / "multiseed_raw_results.csv"
     df_raw.to_csv(raw_csv, index=False)
     print(f"\n  Raw results saved -> {raw_csv}")
-    print(f"\n  Next step: run aggregation script to compute mean +/- std")
-    print(f"    python 03_aggregate_multiseed.py")
 
 
 if __name__ == "__main__":

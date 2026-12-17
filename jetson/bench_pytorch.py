@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
-"""
-bench_pytorch.py — PyTorch (standard practice) speed on the Jetson Nano,
-the baseline against which the TensorRT engines are compared.
-
-Two measurements per resolution (640/704/768) x precision (FP32/FP16):
-  1. model_only : forward pass of the fused model only (comparable to the
-                  trtexec "GPU compute" time), 1x3xSxS input, batch 1,
-                  CUDA synchronisation every iteration
-  2. end_to_end : YOLO.predict() on a real val image
-                  (pre-processing + inference + NMS), as in normal use
-
-Usage (on the Jetson, from the repository root, Python 3.8 venv with
-PyTorch 1.11 + ultralytics 8.3.152, see requirements-jetson.txt):
-  python3 -u jetson/bench_pytorch.py --weights weights/tandan-edge_yolo11n_train768.pt \
-      --image datasets/mopad_site2/val/images/<any>.jpg \
-      --out results/jetson/pytorch_benchmark.csv
-Python 3.8 / PyTorch 1.11 compatible.
-"""
+"""PyTorch inference speed on the Jetson Nano."""
 
 import argparse
 import csv
@@ -83,11 +66,10 @@ def main():
     rows = []
     for half in (False, True):
         prec = "fp16" if half else "fp32"
-        # model only: fused nn module (Conv+BN), eval mode
         net = YOLO(a.weights).model.fuse().cuda().eval()
         if half:
             net = net.half()
-        yolo = YOLO(a.weights)  # separate object for predict()
+        yolo = YOLO(a.weights)
         for s in a.sizes:
             t_m = bench_model_only(net, s, half, a.warmup, a.iters)
             t_e = bench_end_to_end(yolo, img, s, half, 10, a.e2e_iters)

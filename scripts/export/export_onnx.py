@@ -1,23 +1,4 @@
-"""
-export_onnx.py — Export the deployed model to ONNX at the three study resolutions
-=================================================================================
-
-Static input, batch 1, opset 12, onnxsim — the settings that TensorRT 8.2
-(JetPack 4.6) accepts. One ONNX file per inference resolution, because the
-TensorRT engines are built with a fixed input size.
-
-For the reported results the weights were R4_res768_seed42 (trained at 768 px) and the
-files were exported at 640, 704 and 768 px and copied to the Jetson as
-best_640.onnx, best_704.onnx and best_768.onnx (the names expected by
-jetson/benchmark_trt.sh).
-
-Usage (from the repository root):
-  python scripts/export/export_onnx.py                       # deployed weights
-  python scripts/export/export_onnx.py --weights runs/R4_res768_seed42/weights/best.pt
-
-Output: deploy/onnx/best_{640,704,768}.onnx + export_manifest.json
-Python 3.8 compatible.
-"""
+"""Export the deployed model to ONNX at 640, 704 and 768 px."""
 
 import argparse
 import json
@@ -26,18 +7,18 @@ import time
 from pathlib import Path
 
 _THIS_DIR = Path(__file__).resolve().parent
-_ROOT = _THIS_DIR.parents[1]  # repository root
+_ROOT = _THIS_DIR.parents[1]
 sys.path.insert(0, str(_ROOT))
-import tandan_paths  # noqa: E402
+import tandan_paths
 
 ONNX_DIR = _ROOT / "deploy" / "onnx"
 
 DEFAULT_WEIGHTS = tandan_paths.FINAL_WEIGHTS
 
 EXPORT_CONFIG = {
-    "opset": 12,       # TensorRT 8.x / JetPack 4.6 compatible
+    "opset": 12,
     "simplify": True,
-    "dynamic": False,  # fixed batch=1 for the Jetson
+    "dynamic": False,
 }
 RESOLUTIONS = [640, 704, 768]
 
@@ -57,7 +38,7 @@ def check_env():
             import onnxsim
             print(f"  onnxsim     : {onnxsim.__version__}")
         except ImportError:
-            print("  onnxsim     : NOT FOUND (simplify diskip). pip install onnxsim")
+            print("  onnxsim     : NOT FOUND (simplify skipped). pip install onnxsim")
         return True
     except ImportError as e:
         print(f"  Missing dep : {e}\n  Run: pip install onnx onnxsim")
@@ -97,7 +78,6 @@ def export_one(weights, res, tag, opset, simplify):
         model = YOLO(str(weights))
         exported = model.export(format="onnx", imgsz=res, opset=opset,
                                 simplify=simplify, dynamic=EXPORT_CONFIG["dynamic"])
-        # Ultralytics writes the ONNX next to the .pt; move it
         cand = Path(weights).with_suffix(".onnx")
         if cand.exists():
             cand.rename(onnx_target)

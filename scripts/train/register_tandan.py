@@ -1,19 +1,4 @@
-"""
-register_tandan.py — register the custom modules (R1-R3) with Ultralytics.
-
-Adds TandanDetect (SCS-Head, R1), C3k2SimAM (R2) and BiFPNConcat (R3) to the
-Ultralytics model parser without modifying the installed package.
-
-Usage:
-    from register_tandan import register_all
-    register_all()
-    model = YOLO("model_configs/tandan-r2-simam.yaml")
-
-CLI check (build, forward pass and ONNX opset 12 export):
-    python scripts/train/register_tandan.py --config model_configs/tandan-r2-simam.yaml
-
-Python 3.8 compatible.
-"""
+"""Register the shared head, C3k2SimAM and BiFPN with Ultralytics."""
 
 import argparse
 import builtins
@@ -21,10 +6,10 @@ import sys
 from pathlib import Path
 
 _THIS_DIR = Path(__file__).resolve().parent
-_ROOT = _THIS_DIR.parents[1]  # repository root
+_ROOT = _THIS_DIR.parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+import tandan_paths
 
 _PATCHED = False
 
@@ -41,7 +26,6 @@ def register_all(verbose: bool = True):
                   "C3k2SimAM": C3k2SimAM,
                   "SimAM": SimAM}
 
-    # Optional module (available from R3 onwards)
     try:
         from custom_modules.tandan_bifpn import BiFPNConcat
         registered["BiFPNConcat"] = BiFPNConcat
@@ -61,11 +45,6 @@ def register_all(verbose: bool = True):
 
 
 def _patch_parse(_tasks, verbose=True):
-    """
-    parse_model checks module membership in several internal frozensets
-    (base_modules, repeat_modules, head sets). Wrapping them lets each custom
-    module join the sets that contain its parent class.
-    """
     from custom_modules.tandan_head import TandanDetect
     from custom_modules.tandan_simam import C3k2SimAM
     from ultralytics.nn.modules import C3k2, Concat, Detect
@@ -90,11 +69,9 @@ def _patch_parse(_tasks, verbose=True):
         return orig_fs(set(s) | add) if add else s
 
     def _rename_bifpn(d):
-        """Replace 'BiFPNConcat' with 'Concat' in a YAML dict. Returns True if any was found."""
         found = False
         for sec in ("backbone", "head"):
             for layer in d.get(sec, []):
-                # layer = [from, repeats, module_str, args]
                 if len(layer) > 2 and layer[2] == "BiFPNConcat":
                     layer[2] = "Concat"
                     found = True
@@ -102,10 +79,6 @@ def _patch_parse(_tasks, verbose=True):
 
     def patched(d, ch, verbose=True):
         builtins.frozenset = smart_fs
-        # parse_model checks Concat by identity (`m is Concat`), not via a set,
-        # so the frozenset trick is not enough. Concat is swapped in the tasks
-        # namespace during the call so that BiFPNConcat passes the identity check
-        # and c2 = sum(ch[x] for x in f) is computed correctly.
         swapped = False
         orig_concat = None
         if BiFPNConcat is not None and _rename_bifpn(d):
@@ -125,7 +98,6 @@ def _patch_parse(_tasks, verbose=True):
 
 
 def gate_check(cfg_path):
-    """Build, run a forward pass and export to ONNX opset 12 (check before training)."""
     import torch
     from ultralytics import YOLO
 

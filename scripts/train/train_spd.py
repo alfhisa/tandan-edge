@@ -1,17 +1,4 @@
-"""
-train_spd.py — A1: YOLO12n with SPD-Conv downsampling (3 seeds, 640 px)
-=======================================================================
-
-Trains modified YOLO12n architectures with the same settings as the base
-models. Each run folder gets a config snapshot, metrics JSON and profiling.
-Only A1 was run for the reported results; A2/A3 stay commented out in EXPERIMENTS.
-
-Usage (from the repository root):
-  python scripts/train/train_spd.py --exp A1                       # 3 seeds
-  python scripts/train/train_spd.py --exp A1 --seeds 42 --epochs 1 # smoke test
-
-Output: runs/A1_spd_seed{42,123,456}/
-"""
+"""Train YOLO12n with SPD-Conv downsampling."""
 
 import argparse
 import json
@@ -22,34 +9,24 @@ from pathlib import Path
 import pandas as pd
 import torch
 
-# --- Path setup: make custom_modules + register importable ---
 _THIS_DIR    = Path(__file__).resolve().parent
-_MODIF_ROOT  = _THIS_DIR.parents[1]  # repository root
-_CONFIG_DIR  = _MODIF_ROOT / "model_configs"
-if str(_MODIF_ROOT) not in sys.path:
-    sys.path.insert(0, str(_MODIF_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+_ROOT  = _THIS_DIR.parents[1]
+_CONFIG_DIR  = _ROOT / "model_configs"
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+import tandan_paths
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 _RUNS_DIR    = tandan_paths.RUNS_DIR
 
-# ============================================================
-# CONFIG
-# ============================================================
 DATASET_YAML = tandan_paths.DATASET_YAML
 
-# COCO-pretrained YOLOv12n weights — transferred to modified architectures so
-# that all layers EXCEPT the new custom modules (SPDConv, etc.) start from the
-# same pretrained foundation as the baseline. This ensures fair apple-to-apple
-# comparison with the baseline (which used these pretrained weights).
 PRETRAINED_WEIGHTS = tandan_paths.pretrained("yolo12n.pt")
 
 CLASS_NAMES      = ["dead", "healthy", "mismanaged", "smallish", "yellowish"]
 MINORITY_CLASSES = ["dead", "mismanaged", "yellowish"]
 SEEDS            = [42, 123, 456]
 
-# Experiment registry: each maps to a model config YAML.
-# 'needs_nwd' flags experiments that require the NWD loss patch (A3+).
 EXPERIMENTS = {
     "A1": {
         "name"      : "A1_spd",
@@ -57,21 +34,8 @@ EXPERIMENTS = {
         "desc"      : "YOLOv12n + SPD-Conv (backbone P3,P4,P5)",
         "needs_nwd" : False,
     },
-    # "A2": {
-    #     "name"   : "A2_spd_bifpn",
-    #     "config" : _CONFIG_DIR / "yolo12n-spd-bifpn.yaml",
-    #     "desc"   : "A1 + BiFPN neck",
-    #     "needs_nwd": False,
-    # },
-    # "A3": {
-    #     "name"   : "A3_spd_bifpn_nwd",
-    #     "config" : _CONFIG_DIR / "yolo12n-spd-bifpn.yaml",
-    #     "desc"   : "A2 + NWD Loss",
-    #     "needs_nwd": True,
-    # },
 }
 
-# Training args — IDENTICAL to baseline for fair comparison
 BASE_TRAIN_ARGS = {
     "data"       : str(DATASET_YAML),
     "epochs"     : 150,
@@ -95,9 +59,6 @@ PROFILE_TIMING = 100
 PROFILE_IMGSZ  = 640
 
 
-# ============================================================
-# HELPERS
-# ============================================================
 def print_section(title):
     print("\n" + "=" * 72)
     print(f"  {title}")
@@ -121,7 +82,6 @@ def check_environment():
 
 
 def profile_model(model_best):
-    """Profile params, GFLOPs, size, GPU latency."""
     profile = {}
 
     best_pt = model_best.ckpt_path if hasattr(model_best, "ckpt_path") else None
@@ -205,7 +165,6 @@ def run_single(exp_key, exp_cfg, seed, epochs):
     print(f"  Seed       : {seed}  |  Epochs: {epochs}")
     print(f"{'#'*72}\n")
 
-    # --- NWD loss patch (A3+) ---
     if exp_cfg.get("needs_nwd"):
         try:
             from custom_modules.nwd_loss import patch_nwd_loss
@@ -214,24 +173,17 @@ def run_single(exp_key, exp_cfg, seed, epochs):
         except Exception as e:
             print(f"  [NWD] WARNING: patch failed: {e}")
 
-    # Build model from custom config
     model = YOLO(str(exp_cfg["config"]))
 
-    # Transfer COCO-pretrained weights to all compatible (shape-matching) layers.
-    # New custom modules (SPDConv) without matching pretrained weights are
-    # skipped automatically and start from random init. This matches the
-    # baseline's pretrained starting point for fair comparison.
     if PRETRAINED_WEIGHTS.exists():
         model.load(str(PRETRAINED_WEIGHTS))
         print(f"  [pretrained] transferred from {PRETRAINED_WEIGHTS.name}")
     else:
         print(f"  [pretrained] WARNING: {PRETRAINED_WEIGHTS} not found — training from scratch!")
 
-    # Train
     args = {**BASE_TRAIN_ARGS, "epochs": epochs, "seed": seed}
     model.train(**args, project=str(_RUNS_DIR), name=run_name)
 
-    # Validate best
     best_pt = run_dir / "weights" / "best.pt"
     model_best = YOLO(str(best_pt))
     val_results = model_best.val(data=str(DATASET_YAML), imgsz=640, batch=16,
@@ -240,15 +192,12 @@ def run_single(exp_key, exp_cfg, seed, epochs):
     df, m50, m5095, mr, ma = extract_metrics(val_results)
     profile = profile_model(model_best)
 
-    # --- Auto-documentation: save everything to run folder ---
-    # 1. config snapshot
     import shutil
     try:
         shutil.copy(str(exp_cfg["config"]), str(run_dir / "model_config_snapshot.yaml"))
     except Exception:
         pass
 
-    # 2. metrics JSON
     output = {
         "experiment"     : exp_key,
         "run_name"       : run_name,
@@ -276,11 +225,8 @@ def run_single(exp_key, exp_cfg, seed, epochs):
             "mr": mr, "ma": ma, "profile": profile, "df": df}
 
 
-# ============================================================
-# MAIN
-# ============================================================
 def main():
-    parser = argparse.ArgumentParser(description="Ablation training (Site 2 only)")
+    parser = argparse.ArgumentParser(description="Train YOLO12n with SPD-Conv")
     parser.add_argument("--exp", type=str, required=True, choices=list(EXPERIMENTS.keys()),
                         help="Experiment key (A1, A2, ...)")
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS,
@@ -289,7 +235,6 @@ def main():
                         help="Override epochs (use 1 for smoke test)")
     args = parser.parse_args()
 
-    # Register custom modules FIRST
     print_section("REGISTERING CUSTOM MODULES")
     from register_spd import register_all
     register_all(verbose=True)
@@ -302,7 +247,7 @@ def main():
         print(f"\nERROR: config not found: {exp_cfg['config']}")
         return
 
-    print_section(f"ABLATION PLAN — {args.exp}")
+    print_section(f"PLAN — {args.exp}")
     print(f"  Description : {exp_cfg['desc']}")
     print(f"  Config      : {exp_cfg['config']}")
     print(f"  Seeds       : {args.seeds}")
@@ -323,7 +268,6 @@ def main():
             traceback.print_exc()
             continue
 
-    # Quick summary
     if all_runs:
         print_section(f"SUMMARY — {args.exp}")
         print(f"  {'Seed':<8} {'mAP50-95':>10} {'min_recall':>12} {'GPU FPS':>10}")
@@ -336,7 +280,6 @@ def main():
             m = [r['m5095'] for r in all_runs]
             print(f"\n  mAP50-95 mean +/- std: {statistics.mean(m):.4f} "
                   f"+/- {statistics.stdev(m):.4f}" if len(m) > 1 else "")
-        print(f"\n  Next: run aggregate_ablation.py after all experiments done")
 
 
 if __name__ == "__main__":

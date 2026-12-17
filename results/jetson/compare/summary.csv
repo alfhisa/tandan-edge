@@ -1,0 +1,12 @@
+model,status,fps,gpu_mean_ms
+rtdetr-l_640,failed,,
+yolo11n_640,ok,20.3605,48.58
+yolo11n_704,ok,17.091,57.8641
+yolo11n_768,ok,14.546,67.9744
+yolov10n_640,failed,,
+yolov10n_640_noe2e,ok,19.2497,51.4151
+yolov8m_640,ok,4.29482,232.298
+yolov8n_640,ok,21.8854,45.1629
+yolov8n_704,ok,18.2945,54.021
+yolov8n_768,ok,15.9818,61.8094
+yolov9t_640,ok,17.2188,57.5455

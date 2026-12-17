@@ -1,19 +1,4 @@
-"""
-train_cb_focal.py — T1: YOLO11n + class-balanced focal loss (3 seeds, 640 px)
-=============================================================================
-
-Replaces the classification BCE with a class-balanced focal loss
-(effective-number weights, Cui et al. 2019). Box (CIoU) and DFL losses stay
-at the YOLO11 defaults. Compared against the yolo11n_seed* base runs.
-
-Usage (from the repository root):
-  python scripts/train/train_cb_focal.py --seeds 42 --epochs 1   # smoke test
-  python scripts/train/train_cb_focal.py                         # 3 seeds (reported runs)
-  python scripts/train/train_cb_focal.py --beta 0.999 --gamma 2.0
-
-Output: runs/T1_lossmod_seed{42,123,456}/
-Python 3.8 compatible.
-"""
+"""Train YOLO11n with the class-balanced focal loss."""
 
 import argparse
 import json
@@ -25,27 +10,20 @@ import numpy as np
 import torch
 
 _THIS_DIR = Path(__file__).resolve().parent
-_ROOT = _THIS_DIR.parents[1]  # repository root
+_ROOT = _THIS_DIR.parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+import tandan_paths
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
 RUNS_DIR = tandan_paths.RUNS_DIR
 
-# ============================================================
-# CONFIG
-# ============================================================
 DATASET_YAML = tandan_paths.DATASET_YAML
 PRETRAINED = tandan_paths.pretrained("yolo11n.pt")
 
 CLASS_NAMES      = ["dead", "healthy", "mismanaged", "smallish", "yellowish"]
 MINORITY_CLASSES = ["dead", "mismanaged", "yellowish"]
-# Training instance counts (MOPAD Site 2) — for effective number weights.
-# Kept exactly as used for the reported T1 runs. The verified count for "dead"
-# is 234 (see data/mopad_site2.yaml); with beta = 0.999 the "dead" class
-# weight differs by about 1 %.
 CLASS_COUNTS     = [231, 89958, 431, 26644, 1473]
 SEEDS            = [42, 123, 456]
 
@@ -149,7 +127,6 @@ def run_single(seed, epochs, beta, gamma):
     print(f"\n{'#'*72}\n  T1: CB-Focal Loss (Cui beta={beta}, gamma={gamma})")
     print(f"  Run: {run_name} | seed={seed} epochs={epochs}\n{'#'*72}\n")
 
-    # Patch CB-Focal BEFORE building/training
     patch_cb_focal(CLASS_COUNTS, beta=beta, gamma=gamma, verbose=True)
 
     model = YOLO(str(PRETRAINED))

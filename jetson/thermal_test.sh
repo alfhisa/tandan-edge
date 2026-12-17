@@ -1,25 +1,6 @@
 #!/bin/bash
-# ==============================================================================
-# thermal_test.sh — sustained inference + temperature logging on the Jetson Nano
-# ==============================================================================
-# Runs tegrastats alongside continuous TensorRT inference of the deployed
-# configuration (704 px, FP16) to check for:
-#   1. thermal throttling (temperature climbing / GPU load dropping mid-run)
-#   2. board power (VDD_IN, if this tegrastats variant reports it; the Nano
-#      developer kit does not)
-#   3. a throughput drop between the start and the end of the run
-#
-# trtexec --duration loops pure inference with no Python overhead, so the GPU
-# load is heavier than in a real camera pipeline (a conservative test).
-#
-# Input : deploy/engines/r704_fp16.engine (built by jetson/benchmark_trt.sh)
-# Output: results/jetson/thermal_30min/{idle_baseline.log, tegrastats.log,
-#         trtexec_sustained.log, thermal_summary.txt}
-#
-# Usage (on the Jetson, from the repository root, MAXN power mode):
-#   nohup bash jetson/thermal_test.sh > thermal_run.log 2>&1 &
-#   STRESS_DURATION=300 OUT_NAME=thermal_5min bash jetson/thermal_test.sh   # 5-min variant
-# ==============================================================================
+# Sustained TensorRT inference with temperature and GPU logging (tegrastats).
+# Usage (Jetson, MAXN): nohup bash jetson/thermal_test.sh > thermal_run.log 2>&1 &
 
 set -uo pipefail
 
@@ -27,8 +8,8 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 TRTEXEC="/usr/src/tensorrt/bin/trtexec"
 ENGINE="${ENGINE:-$REPO/deploy/engines/r704_fp16.engine}"
 OUT_DIR="$REPO/results/jetson/${OUT_NAME:-thermal_30min}"
-STRESS_DURATION="${STRESS_DURATION:-1800}"   # seconds of continuous inference (1800 and 300 were used)
-TEGRA_INTERVAL=1000                          # ms between tegrastats samples
+STRESS_DURATION="${STRESS_DURATION:-1800}"
+TEGRA_INTERVAL=1000
 
 mkdir -p "$OUT_DIR"
 
@@ -50,17 +31,15 @@ echo "  Duration : ${STRESS_DURATION}s continuous inference"
 echo "  Output   : $OUT_DIR"
 echo ""
 
-# --- idle baseline before the load (10 s) ---
 echo "  [1/3] Idle baseline (10 s)..."
 timeout 11 tegrastats --interval $TEGRA_INTERVAL > "$OUT_DIR/idle_baseline.log" 2>&1
 sleep 1
 
-# --- tegrastats in the background during the load ---
 echo "  [2/3] tegrastats logging + continuous inference (${STRESS_DURATION}s)..."
 tegrastats --interval $TEGRA_INTERVAL > "$TEGRA_LOG" 2>&1 &
 TEGRA_PID=$!
 
-sleep 2   # let tegrastats start before the load
+sleep 2
 
 START=$(date +%s)
 $TRTEXEC \
@@ -72,23 +51,19 @@ $TRTEXEC \
 END=$(date +%s)
 ACTUAL_DURATION=$((END - START))
 
-sleep 2   # capture the start of the cool-down
+sleep 2
 kill $TEGRA_PID 2>/dev/null
 wait $TEGRA_PID 2>/dev/null
 
 echo "  [3/3] Load finished (${ACTUAL_DURATION}s). Analysing logs..."
 echo ""
 
-# ==============================================================================
-# Parsing & summary
-# ==============================================================================
 python3 - "$TEGRA_LOG" "$TRT_LOG" "$OUT_DIR/idle_baseline.log" "$SUMMARY" << 'PYEOF'
 import re, sys, statistics
 
 tegra_log, trt_log, idle_log, summary_path = sys.argv[1:5]
 
 def parse_tegra_line(line):
-    """Temperatures (GPU/CPU/thermal/...) and GR3D load from one tegrastats line."""
     out = {}
     for comp in ("GPU", "CPU", "PMIC", "thermal", "AO", "PLL"):
         m = re.search(rf'{comp}@([\d.]+)C', line)
@@ -100,7 +75,7 @@ def parse_tegra_line(line):
     m = re.search(r'RAM\s+(\d+)/(\d+)MB', line)
     if m:
         out["ram_used_mb"] = int(m.group(1))
-    m = re.search(r'VDD_IN\s+(\d+)/(\d+)', line)   # only on some Jetson models
+    m = re.search(r'VDD_IN\s+(\d+)/(\d+)', line)
     if m:
         out["power_now_mw"] = int(m.group(1))
     return out
@@ -156,7 +131,6 @@ gr3d_s = series(stress_rows, "gr3d_freq_pct")
 if gr3d_s:
     lines.append(f"\n  GR3D_FREQ (util GPU): mean={statistics.mean(gr3d_s):.0f}%  "
                  f"min={min(gr3d_s)}%  max={max(gr3d_s)}%")
-    # rough throttling check: GPU load drops in the second half
     half = len(gr3d_s) // 2
     if half > 2:
         first_half = statistics.mean(gr3d_s[:half])

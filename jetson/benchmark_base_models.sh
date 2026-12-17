@@ -1,19 +1,6 @@
 #!/bin/bash
-# ==============================================================================
-# benchmark_base_models.sh — TensorRT FP16 speed of the 4 base detectors @640
-# (logs in results/jetson/base_models_640/)
-# ==============================================================================
-# Same trtexec call that produced the 27 Oct 2026 logs (first line of each log):
-#   trtexec --onnx=<model>_640.onnx --fp16 --workspace=1024 \
-#           --saveEngine=<model>_640_fp16.engine --warmUp=2000 --duration=60
-# YOLO26n fails to build on TensorRT 8.2 (the ONNX parser rejects its Mod node);
-# the failure is part of the result.
-#
-# Input : deploy/onnx/{yolo11n,yolo12n,yolov8n,yolo26n}_640.onnx
-#         (scripts/export/export_base_models_onnx.py)
-# Usage (on the Jetson, from the repository root, MAXN power mode):
-#   nohup bash jetson/benchmark_base_models.sh > base_models_run.log 2>&1 &
-# ==============================================================================
+# TensorRT FP16 speed of the four base detectors at 640 px.
+# Usage (Jetson, MAXN): nohup bash jetson/benchmark_base_models.sh > base_models_run.log 2>&1 &
 
 set -uo pipefail
 

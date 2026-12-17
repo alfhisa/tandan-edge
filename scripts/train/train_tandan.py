@@ -1,31 +1,4 @@
-"""
-train_tandan.py — YOLO11n runs R1–R6 (architecture screening + resolution study)
-================================================================================
-
-One script for every YOLO11n run built from a model YAML; COCO-pretrained
-yolo11n.pt weights are transferred where layer shapes match.
-
-Exact commands used for the reported results (from the repository root):
-
-  # R1-R3: architecture screening, 640 px, seed 42
-  python scripts/train/train_tandan.py --config model_configs/tandan-r1-scshead.yaml --name R1_scshead
-  python scripts/train/train_tandan.py --config model_configs/tandan-r2-simam.yaml   --name R2_simam
-  python scripts/train/train_tandan.py --config model_configs/tandan-r3-bifpn.yaml   --name R3_bifpn
-
-  # R4 / R5: resolution study, plain YOLO11n, 3 seeds
-  #   R4_res768_seed42 is the deployed model
-  python scripts/train/train_tandan.py --config model_configs/yolo11n-base.yaml --name R4_res768 --imgsz 768 --seeds 42 123 456
-  python scripts/train/train_tandan.py --config model_configs/yolo11n-base.yaml --name R5_res704 --imgsz 704 --seeds 42 123 456
-
-  # R6: optimiser check at 768 px
-  python scripts/train/train_tandan.py --config model_configs/yolo11n-base.yaml --name R6_adamw768 --imgsz 768 --optimizer AdamW --lr0 0.001
-
-  # smoke test
-  python scripts/train/train_tandan.py --config model_configs/yolo11n-base.yaml --name smoke --epochs 1
-
-Output: runs/<name>_seed<seed>/ (+ <run>_metrics.json and best.onnx)
-Python 3.8 compatible.
-"""
+"""Train YOLO11n variants and the resolution runs."""
 
 import argparse
 import json
@@ -37,10 +10,10 @@ import numpy as np
 import torch
 
 _THIS_DIR = Path(__file__).resolve().parent
-_ROOT = _THIS_DIR.parents[1]  # repository root
+_ROOT = _THIS_DIR.parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+import tandan_paths
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 

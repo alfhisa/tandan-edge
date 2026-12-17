@@ -1,0 +1,105 @@
+&&&& RUNNING TensorRT.trtexec [TensorRT v8201] # /usr/src/tensorrt/bin/trtexec --onnx=onnx/rtdetr-l_640.onnx --fp16 --workspace=1024 --warmUp=2000 --duration=60
+[12/17/2026-11:25:34] [I] === Model Options ===
+[12/17/2026-11:25:34] [I] Format: ONNX
+[12/17/2026-11:25:34] [I] Model: onnx/rtdetr-l_640.onnx
+[12/17/2026-11:25:34] [I] Output:
+[12/17/2026-11:25:34] [I] === Build Options ===
+[12/17/2026-11:25:34] [I] Max batch: explicit batch
+[12/17/2026-11:25:34] [I] Workspace: 1024 MiB
+[12/17/2026-11:25:34] [I] minTiming: 1
+[12/17/2026-11:25:34] [I] avgTiming: 8
+[12/17/2026-11:25:34] [I] Precision: FP32+FP16
+[12/17/2026-11:25:34] [I] Calibration: 
+[12/17/2026-11:25:34] [I] Refit: Disabled
+[12/17/2026-11:25:34] [I] Sparsity: Disabled
+[12/17/2026-11:25:34] [I] Safe mode: Disabled
+[12/17/2026-11:25:34] [I] DirectIO mode: Disabled
+[12/17/2026-11:25:34] [I] Restricted mode: Disabled
+[12/17/2026-11:25:34] [I] Save engine: 
+[12/17/2026-11:25:34] [I] Load engine: 
+[12/17/2026-11:25:34] [I] Profiling verbosity: 0
+[12/17/2026-11:25:34] [I] Tactic sources: Using default tactic sources
+[12/17/2026-11:25:34] [I] timingCacheMode: local
+[12/17/2026-11:25:34] [I] timingCacheFile: 
+[12/17/2026-11:25:34] [I] Input(s)s format: fp32:CHW
+[12/17/2026-11:25:34] [I] Output(s)s format: fp32:CHW
+[12/17/2026-11:25:34] [I] Input build shapes: model
+[12/17/2026-11:25:34] [I] Input calibration shapes: model
+[12/17/2026-11:25:34] [I] === System Options ===
+[12/17/2026-11:25:34] [I] Device: 0
+[12/17/2026-11:25:34] [I] DLACore: 
+[12/17/2026-11:25:34] [I] Plugins:
+[12/17/2026-11:25:34] [I] === Inference Options ===
+[12/17/2026-11:25:34] [I] Batch: Explicit
+[12/17/2026-11:25:34] [I] Input inference shapes: model
+[12/17/2026-11:25:34] [I] Iterations: 10
+[12/17/2026-11:25:34] [I] Duration: 60s (+ 2000ms warm up)
+[12/17/2026-11:25:34] [I] Sleep time: 0ms
+[12/17/2026-11:25:34] [I] Idle time: 0ms
+[12/17/2026-11:25:34] [I] Streams: 1
+[12/17/2026-11:25:34] [I] ExposeDMA: Disabled
+[12/17/2026-11:25:34] [I] Data transfers: Enabled
+[12/17/2026-11:25:34] [I] Spin-wait: Disabled
+[12/17/2026-11:25:34] [I] Multithreading: Disabled
+[12/17/2026-11:25:34] [I] CUDA Graph: Disabled
+[12/17/2026-11:25:34] [I] Separate profiling: Disabled
+[12/17/2026-11:25:34] [I] Time Deserialize: Disabled
+[12/17/2026-11:25:34] [I] Time Refit: Disabled
+[12/17/2026-11:25:34] [I] Skip inference: Disabled
+[12/17/2026-11:25:34] [I] Inputs:
+[12/17/2026-11:25:34] [I] === Reporting Options ===
+[12/17/2026-11:25:34] [I] Verbose: Disabled
+[12/17/2026-11:25:34] [I] Averages: 10 inferences
+[12/17/2026-11:25:34] [I] Percentile: 99
+[12/17/2026-11:25:34] [I] Dump refittable layers:Disabled
+[12/17/2026-11:25:34] [I] Dump output: Disabled
+[12/17/2026-11:25:34] [I] Profile: Disabled
+[12/17/2026-11:25:34] [I] Export timing to JSON file: 
+[12/17/2026-11:25:34] [I] Export output to JSON file: 
+[12/17/2026-11:25:34] [I] Export profile to JSON file: 
+[12/17/2026-11:25:34] [I] 
+[12/17/2026-11:25:34] [I] === Device Information ===
+[12/17/2026-11:25:34] [I] Selected Device: NVIDIA Tegra X1
+[12/17/2026-11:25:34] [I] Compute Capability: 5.3
+[12/17/2026-11:25:34] [I] SMs: 1
+[12/17/2026-11:25:34] [I] Compute Clock Rate: 0.9216 GHz
+[12/17/2026-11:25:34] [I] Device Global Memory: 3960 MiB
+[12/17/2026-11:25:34] [I] Shared Memory per SM: 64 KiB
+[12/17/2026-11:25:34] [I] Memory Bus Width: 64 bits (ECC disabled)
+[12/17/2026-11:25:34] [I] Memory Clock Rate: 0.01275 GHz
+[12/17/2026-11:25:34] [I] 
+[12/17/2026-11:25:34] [I] TensorRT version: 8.2.1
+[12/17/2026-11:25:37] [I] [TRT] [MemUsageChange] Init CUDA: CPU +229, GPU +0, now: CPU 248, GPU 2190 (MiB)
+[12/17/2026-11:25:38] [I] [TRT] [MemUsageSnapshot] Begin constructing builder kernel library: CPU 248 MiB, GPU 2219 MiB
+[12/17/2026-11:25:38] [I] [TRT] [MemUsageSnapshot] End constructing builder kernel library: CPU 277 MiB, GPU 2250 MiB
+[12/17/2026-11:25:38] [I] Start parsing network model
+[12/17/2026-11:25:38] [I] [TRT] ----------------------------------------------------------------
+[12/17/2026-11:25:38] [I] [TRT] Input filename:   onnx/rtdetr-l_640.onnx
+[12/17/2026-11:25:38] [I] [TRT] ONNX IR version:  0.0.8
+[12/17/2026-11:25:38] [I] [TRT] Opset version:    16
+[12/17/2026-11:25:38] [I] [TRT] Producer name:    pytorch
+[12/17/2026-11:25:38] [I] [TRT] Producer version: 2.0.1
+[12/17/2026-11:25:38] [I] [TRT] Domain:           
+[12/17/2026-11:25:38] [I] [TRT] Model version:    0
+[12/17/2026-11:25:38] [I] [TRT] Doc string:       
+[12/17/2026-11:25:38] [I] [TRT] ----------------------------------------------------------------
+[12/17/2026-11:25:38] [W] [TRT] onnx2trt_utils.cpp:366: Your ONNX model has been generated with INT64 weights, while TensorRT does not natively support INT64. Attempting to cast down to INT32.
+[12/17/2026-11:25:38] [W] [TRT] onnx2trt_utils.cpp:392: One or more weights outside the range of INT32 was clamped
+[12/17/2026-11:25:39] [E] [TRT] ModelImporter.cpp:773: While parsing node number 151 [Reshape -> "/model.11/ma/MatMul_2_output_0_pre_reshape_out"]:
+[12/17/2026-11:25:39] [E] [TRT] ModelImporter.cpp:774: --- Begin node ---
+[12/17/2026-11:25:39] [E] [TRT] ModelImporter.cpp:775: input: "/model.11/ma/Transpose_1_output_0"
+input: "/model.11/ma/MatMul_2_output_0_pre_reshape_in"
+output: "/model.11/ma/MatMul_2_output_0_pre_reshape_out"
+name: "/model.11/ma/MatMul_2_output_0_pre_reshape"
+op_type: "Reshape"
+
+[12/17/2026-11:25:39] [E] [TRT] ModelImporter.cpp:776: --- End node ---
+[12/17/2026-11:25:39] [E] [TRT] ModelImporter.cpp:779: ERROR: ModelImporter.cpp:162 In function parseGraph:
+[6] Invalid Node - /model.11/ma/MatMul_2_output_0_pre_reshape
+Attribute not found: allowzero
+[12/17/2026-11:25:39] [E] Failed to parse onnx file
+[12/17/2026-11:25:39] [I] Finish parsing network model
+[12/17/2026-11:25:39] [E] Parsing model failed
+[12/17/2026-11:25:39] [E] Failed to create engine from model.
+[12/17/2026-11:25:39] [E] Engine set up failed
+&&&& FAILED TensorRT.trtexec [TensorRT v8201] # /usr/src/tensorrt/bin/trtexec --onnx=onnx/rtdetr-l_640.onnx --fp16 --workspace=1024 --warmUp=2000 --duration=60

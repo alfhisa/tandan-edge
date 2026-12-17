@@ -10,4 +10,4 @@ fp16   640  model  175.11 ms ( 5.71 FPS)   e2e  223.57 ms ( 4.47 FPS)
 fp16   704  model  206.04 ms ( 4.85 FPS)   e2e  256.43 ms ( 3.90 FPS)
 fp16   768  model  244.12 ms ( 4.10 FPS)   e2e  295.01 ms ( 3.39 FPS)
 
-Selesai -> pytorch_benchmark.csv
+Done -> pytorch_benchmark.csv

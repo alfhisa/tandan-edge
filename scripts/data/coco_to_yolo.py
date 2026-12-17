@@ -1,27 +1,5 @@
 #!/usr/bin/env python3
-"""
-coco_to_yolo.py — Convert the official MOPAD release (COCO format) to the YOLO
-layout used by this repository.
-
-MOPAD (https://github.com/rs-dl/MOPAD) ships each site as
-    <site>/train2017/*.jpg   <site>/val2017/*.jpg
-    <site>/annotations/instances_train2017.json, instances_val2017.json
-This script writes
-    <out>/train/images, <out>/train/labels   (from train2017)
-    <out>/val/images,   <out>/val/labels     (from val2017)
-with one "class cx cy w h" line per box (normalised to the image size) and
-class ids matched BY NAME to: 0 dead, 1 healthy, 2 mismanaged, 3 smallish, 4 yellowish.
-Images are copied (or symlinked with --link). Images without boxes get an
-empty label file.
-
-Usage (from the repository root):
-  python scripts/data/coco_to_yolo.py --src /path/to/MOPAD/site2 --out datasets/mopad_site2
-
-Check the printed counts against the dataset used here (Site 2):
-  images  train 1,803 / val 500
-  boxes   train: dead 234, healthy 89,958, mismanaged 431, smallish 26,644, yellowish 1,473
-          val total 32,846
-"""
+"""Convert the MOPAD COCO release to YOLO format."""
 
 import argparse
 import json

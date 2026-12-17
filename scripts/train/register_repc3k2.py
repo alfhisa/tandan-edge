@@ -1,28 +1,14 @@
-"""
-register_repc3k2.py — register RepC3k2 with Ultralytics (T2).
-
-Adds RepC3k2 to the parser module sets used for C3k2, so the YAML parser
-handles its channels (c1, c2) and repeats (n) the same way, without modifying
-the installed Ultralytics package.
-
-Usage:
-    from register_repc3k2 import register_all
-    register_all()
-    from ultralytics import YOLO
-    model = YOLO("model_configs/yolo11n-repc3k2.yaml")
-
-Python 3.8 compatible.
-"""
+"""Register RepC3k2 with Ultralytics."""
 
 import builtins
 import sys
 from pathlib import Path
 
 _THIS_DIR = Path(__file__).resolve().parent
-_ROOT = _THIS_DIR.parents[1]  # repository root
+_ROOT = _THIS_DIR.parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-import tandan_paths  # noqa: E402  (repository paths, see tandan_paths.py)
+import tandan_paths
 
 _PATCHED = False
 
@@ -54,7 +40,6 @@ def _patch(_tasks, verbose=True):
 
     def smart_fs(iterable=()):
         s = orig_fs(iterable)
-        # base_modules and repeat_modules contain C3k2; add RepC3k2 to both
         if C3k2 in s and RepC3k2 not in s:
             return orig_fs(set(s) | {RepC3k2})
         return s

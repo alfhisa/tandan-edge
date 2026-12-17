@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "tandan-edge: A resolution-decoupled training and deployment workflow for lightweight oil palm condition detectors on low-power edge hardware"
+title: "tandan-edge: training and deployment of lightweight oil palm condition detectors on a Jetson Nano"
 type: software
-version: 1.0.0
-date-released: 2026-11-03
-doi: 10.5281/zenodo.23913151
+version: 1.0.1
+date-released: 2026-12-17
+doi: 10.5281/zenodo.23913150
 authors:
   - family-names: Saputra
     given-names: Muhammad Alfhi

@@ -1,7 +1,4 @@
-# R1 — YOLO11n with the SCS-Head (TandanDetect)
-# ==============================================
-# Only change from yolo11n: Detect -> TandanDetect (shared conv, separate BN,
-# per-level scale). Register it first with scripts/train/register_tandan.py.
+# YOLO11n with a shared-convolution detection head (register with scripts/train/register_tandan.py)
 
 nc: 5 # dead, healthy, mismanaged, smallish, yellowish
 scales:
@@ -41,4 +38,4 @@ head:
   - [[-1, 10], 1, Concat, [1]]
   - [-1, 2, C3k2, [1024, True]] # 22 (P5/32)
 
-  - [[16, 19, 22], 1, TandanDetect, [nc]] # <-- MODIFIED (was Detect)
+  - [[16, 19, 22], 1, TandanDetect, [nc]] #

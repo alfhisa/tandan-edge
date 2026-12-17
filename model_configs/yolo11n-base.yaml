@@ -1,6 +1,4 @@
-# YOLO11n (nc=5) without architectural changes
-# ============================================
-# Used for the training-resolution runs (R4 at 768 px, R5 at 704 px, R6).
+# YOLO11n, nc=5
 
 nc: 5 # dead, healthy, mismanaged, smallish, yellowish
 scales:

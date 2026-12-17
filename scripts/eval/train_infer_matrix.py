@@ -1,27 +1,5 @@
 #!/usr/bin/env python3
-"""
-train_infer_matrix.py — Training resolution x inference resolution (FP32 and FP16)
-
-Produces the training x inference resolution matrix (main finding: train at
-768 px, run at 704 px). Same protocol as reeval_all.py (Ultralytics 8.4.48, val Site 2,
-batch 16, conf 0.001, NMS IoU 0.7). FP16 = PyTorch half precision on the GPU.
-
-Models per training resolution (3 seeds each):
-  640 -> runs/yolo11n_seed{42,123,456}     (train_base_models.py)
-  704 -> runs/R5_res704_seed{42,123,456}   (train_tandan.py)
-  768 -> runs/R4_res768_seed{42,123,456}   (train_tandan.py; seed 42 = deployed)
-Inference: 640, 704, 768 x FP32, FP16 -> 54 evaluations (~15 min)
-
-Also writes the validation plots (PR curve, confusion matrix) of the deployed
-configuration R4_res768_seed42 @ 704 FP32 to runs/val/R4_res768_seed42_infer704/.
-
-Output (results/reeval/):
-  train_infer_runs.csv     one row per seed x inference size x precision (+ per-class AP)
-  train_infer_summary.csv  mean ± SD per training size x inference size x precision
-
-Usage (from the repository root):
-  nohup python -u scripts/eval/train_infer_matrix.py > train_infer.log 2>&1 &
-"""
+"""Evaluate every training resolution at every inference resolution (FP32 and FP16)."""
 
 import csv
 import os
@@ -32,7 +10,10 @@ from ultralytics import YOLO
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, REPO)
-import tandan_paths  # noqa: E402
+import tandan_paths
+from nms_fix import patch_nms
+
+patch_nms()
 
 DATA = str(tandan_paths.DATASET_YAML)
 CLASSES = ["dead", "healthy", "mismanaged", "smallish", "yellowish"]
@@ -84,7 +65,6 @@ def main():
         wr.writeheader()
         wr.writerows(rows)
 
-    # Ringkasan mean ± std
     summ = []
     for tr in TRAIN:
         for inf in INFER:
@@ -101,7 +81,7 @@ def main():
         wr.writeheader()
         wr.writerows(summ)
 
-    print("\n=== RINGKASAN mAP50-95 (mean ± std, 3 seed) ===")
+    print("\n=== mAP50-95 (mean ± std, 3 seeds) ===")
     print("train  infer   FP32               FP16")
     for tr in TRAIN:
         for inf in INFER:
@@ -111,7 +91,6 @@ def main():
             print("%5d  %5d   %.4f ± %.4f    %.4f ± %.4f" % (
                 tr, inf, f32["mAP50_95_mean"], f32["mAP50_95_std"], f16["mAP50_95_mean"], f16["mAP50_95_std"]))
 
-    # Validation plots for the final configuration
     print("\nValidation plots for the deployed configuration (R4 seed42 @704)...", flush=True)
     evaluate(os.path.join(TRAIN[768].format(s=42), "weights", "best.pt"), 704, False,
              plots=True, name="R4_res768_seed42_infer704")
